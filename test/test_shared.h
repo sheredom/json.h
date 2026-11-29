@@ -2450,6 +2450,35 @@ JSON_TEST(allow_leading_or_trailing_decimal_point, only_decimal_point) {
   ASSERT_EQ(10u, result.error_row_no);
 }
 
+JSON_TEST(write, decimal_point_before_exponent) {
+  const char payload[] = "[1.e2,-2.E-3,+3.e+4,4.5E6,.7e8]";
+  const char *const expected[] = {
+      "[1.0e2,-2.0E-3,3.0e+4,4.5E6,0.7e8]",
+      "[\n  1.0e2,\n  -2.0E-3,\n  3.0e+4,\n  4.5E6,\n  0.7e8\n]"};
+  struct json_value_s *value =
+      json_parse_ex(payload, sizeof(payload) - 1, json_parse_flags_allow_json5,
+                    UTEST_NULL, UTEST_NULL, UTEST_NULL);
+  size_t pretty;
+
+  ASSERT_TRUE(value);
+  for (pretty = 0; pretty < 2; pretty++) {
+    size_t size = 0;
+    char *output = UTEST_CAST(char *, pretty
+        ? json_write_pretty(value, "  ", "\n", &size)
+        : json_write_minified(value, &size));
+    struct json_value_s *roundtrip;
+
+    ASSERT_TRUE(output);
+    EXPECT_EQ(strlen(expected[pretty]) + 1, size);
+    EXPECT_STREQ(expected[pretty], output);
+    roundtrip = json_parse(output, size - 1);
+    EXPECT_TRUE(roundtrip);
+    free(roundtrip);
+    free(output);
+  }
+  free(value);
+}
+
 struct JSON_FIXTURE(allow_leading_or_trailing_decimal_point) {
   struct json_value_s *value;
 };
