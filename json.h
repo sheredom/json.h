@@ -2713,11 +2713,11 @@ int json_write_get_number_size(const struct json_number_s *number,
     }
   }
 
-  /* if we had a trailing decimal point. */
-  if ((i + 1 == number->number_size) && ('.' == number->number[i])) {
-    /* 1 + because we had a trailing decimal point. */
+  /* A decimal point at the end or before an exponent needs a digit. */
+  if ((i < number->number_size) && ('.' == number->number[i]) &&
+      ((i + 1 == number->number_size) || ('e' == number->number[i + 1]) ||
+       ('E' == number->number[i + 1]))) {
     *size += 1;
-    goto cleanup;
   }
 
 cleanup:
@@ -2980,28 +2980,22 @@ char *json_write_number(const struct json_number_s *number, char *data) {
     }
   }
 
-  /* if we had a trailing decimal point. */
-  if ((i + 1 == number->number_size) && ('.' == number->number[i])) {
-    i = 0;
+  /* A decimal point at the end or before an exponent needs a digit. */
+  if ((i < number->number_size) && ('.' == number->number[i]) &&
+      ((i + 1 == number->number_size) || ('e' == number->number[i + 1]) ||
+       ('E' == number->number[i + 1]))) {
+    const size_t fraction_offset = i + 1;
+    const size_t start = ('+' == number->number[0]) ? 1 : 0;
 
-    /* skip any leading '+'. */
-    if ('+' == number->number[i]) {
-      i++;
-    }
-
-    /* output the leading '-' if we had one. */
-    if ('-' == number->number[i]) {
-      *data++ = '-';
-      i++;
-    }
-
-    /* and output the rest of the number as normal. */
-    for (; i < number->number_size; i++) {
+    for (i = start; i < fraction_offset; i++) {
       *data++ = number->number[i];
     }
 
-    /* insert a '0' to fix the trailing decimal point for JSON output. */
     *data++ = '0';
+
+    for (; i < number->number_size; i++) {
+      *data++ = number->number[i];
+    }
 
     return data;
   }
