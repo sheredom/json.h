@@ -2893,6 +2893,39 @@ JSON_TEST(allow_multi_line_strings, forgot_to_specify_flag) {
   ASSERT_EQ(17u, result.error_row_no);
 }
 
+JSON_TEST(allow_multi_line_strings, line_continuation) {
+  const char *payloads[] = {"\"ab\\\ncd\"", "\"ab\\\r\ncd\"",
+                            "\"ab\\\rcd\""};
+  size_t i;
+  for (i = 0; i < sizeof(payloads) / sizeof(payloads[0]); i++) {
+    struct json_value_s *value =
+        json_parse_ex(payloads[i], strlen(payloads[i]),
+                      json_parse_flags_allow_multi_line_strings, UTEST_NULL,
+                      UTEST_NULL, UTEST_NULL);
+    struct json_string_s *string = UTEST_NULL;
+
+    ASSERT_TRUE(value);
+    ASSERT_EQ(json_type_string, value->type);
+
+    string = UTEST_PTR_CAST(struct json_string_s *, value->payload);
+
+    /* a backslash before a line terminator contributes nothing. */
+    ASSERT_STREQ("abcd", string->string);
+    ASSERT_EQ(4u, string->string_size);
+
+    free(value);
+  }
+}
+
+JSON_TEST(allow_multi_line_strings, line_continuation_without_flag) {
+  const char payload[] = "\"ab\\\ncd\"";
+  struct json_parse_result_s result;
+  struct json_value_s *value = json_parse_ex(payload, strlen(payload), 0,
+                                             UTEST_NULL, UTEST_NULL, &result);
+  ASSERT_FALSE(value);
+  ASSERT_EQ(json_parse_error_invalid_string_escape_sequence, result.error);
+}
+
 struct JSON_FIXTURE(allow_multi_line_strings) {
   struct json_value_s *value;
 };

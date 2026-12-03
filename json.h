@@ -808,6 +808,17 @@ int json_get_string_size(struct json_parse_state_s *state, size_t is_key) {
         /* all valid characters! */
         offset++;
         break;
+      case '\r':
+      case '\n':
+        /* JSON5 allows a line continuation: a backslash directly before a line
+         * terminator. */
+        if (!(json_parse_flags_allow_multi_line_strings & flags_bitset)) {
+          state->error = json_parse_error_invalid_string_escape_sequence;
+          state->offset = offset;
+          return 1;
+        }
+        offset++;
+        break;
       case '\'':
         /* JSON5 allows an escaped single quote */
         if (!(json_parse_flags_allow_single_quoted_strings & flags_bitset)) {
@@ -1662,17 +1673,14 @@ void json_parse_string(struct json_parse_state_s *state,
         data[bytes_written++] = '\t';
         break;
       case '\r':
-        data[bytes_written++] = '\r';
-
-        /* check if we have a "\r\n" sequence. */
+        /* line continuation: contributes nothing to the string. Skip the
+         * "\n" of a "\r\n" sequence too. */
         if ('\n' == src[offset]) {
-          data[bytes_written++] = '\n';
           offset++;
         }
-
         break;
       case '\n':
-        data[bytes_written++] = '\n';
+        /* line continuation: contributes nothing to the string. */
         break;
       }
     } else {
