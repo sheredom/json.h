@@ -433,6 +433,7 @@ typedef struct json_parse_result_s {
 } /* extern "C". */
 #endif
 
+#include <errno.h>
 #include <stdlib.h>
 
 #if defined(_MSC_VER)
@@ -2631,6 +2632,8 @@ json_weak int json_write_get_number_size(const struct json_number_s *number,
 int json_write_get_number_size(const struct json_number_s *number,
                                size_t *size) {
   json_uintmax_t parsed_number;
+  int previous_errno;
+  int overflow;
   size_t i;
   size_t sign = 0;
 
@@ -2648,7 +2651,14 @@ int json_write_get_number_size(const struct json_number_s *number,
       /* the number is a json_parse_flags_allow_hexadecimal_numbers hexadecimal
        * so we have to do extra work to convert it to a non-hexadecimal for JSON
        * output. */
+      previous_errno = errno;
+      errno = 0;
       parsed_number = json_strtoumax(number->number + sign, json_null, 0);
+      overflow = (ERANGE == errno);
+      errno = previous_errno;
+      if (overflow) {
+        return 1;
+      }
 
       i = 0;
 

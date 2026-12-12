@@ -2479,6 +2479,29 @@ JSON_TEST(write, decimal_point_before_exponent) {
   free(value);
 }
 
+JSON_TEST(write, reject_out_of_range_hexadecimal_numbers) {
+  const char *const payloads[] = {"0x100000000000000000000000000000000",
+                                  "-0x100000000000000000000000000000000"};
+  size_t i;
+
+  for (i = 0; i < sizeof(payloads) / sizeof(payloads[0]); i++) {
+    struct json_value_s *value = json_parse_ex(
+        payloads[i], strlen(payloads[i]), json_parse_flags_allow_json5,
+        UTEST_NULL, UTEST_NULL, UTEST_NULL);
+    void *minified;
+    void *pretty;
+
+    ASSERT_TRUE(value);
+    minified = json_write_minified(value, UTEST_NULL);
+    pretty = json_write_pretty(value, "  ", "\n", UTEST_NULL);
+    EXPECT_FALSE(minified);
+    EXPECT_FALSE(pretty);
+    free(minified);
+    free(pretty);
+    free(value);
+  }
+}
+
 struct JSON_FIXTURE(allow_leading_or_trailing_decimal_point) {
   struct json_value_s *value;
 };
