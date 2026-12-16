@@ -433,7 +433,6 @@ typedef struct json_parse_result_s {
 } /* extern "C". */
 #endif
 
-#include <errno.h>
 #include <stdlib.h>
 
 #if defined(_MSC_VER)
@@ -445,12 +444,6 @@ typedef struct json_parse_result_s {
 #else
 #include <inttypes.h>
 #define json_uintmax_t uintmax_t
-#endif
-
-#if defined(_MSC_VER)
-#define json_strtoumax _strtoui64
-#else
-#define json_strtoumax strtoumax
 #endif
 
 #if defined(__cplusplus) && (__cplusplus >= 201103L)
@@ -2627,13 +2620,54 @@ json_weak int
 json_write_minified_get_value_size(const struct json_value_s *value,
                                    size_t *size);
 
+/* Parses a NUL-terminated hexadecimal number of the form "0x..." or "0X..."
+ * into *out. Returns 1 if the number is too large to fit in a json_uintmax_t
+ * (or isn't a valid hexadecimal number), 0 otherwise. */
+json_weak int json_parse_hexadecimal_number(const char *number,
+                                            json_uintmax_t *out);
+
+int json_parse_hexadecimal_number(const char *number, json_uintmax_t *out) {
+  const json_uintmax_t max_value = ~(json_uintmax_t)0;
+  const char *start = number;
+  json_uintmax_t result = 0;
+
+  /* skip the leading "0x" or "0X". */
+  if (('0' == start[0]) && (('x' == start[1]) || ('X' == start[1]))) {
+    start += 2;
+  }
+
+  for (; '\0' != *start; start++) {
+    const char hex = *start;
+    json_uintmax_t digit;
+
+    if (('0' <= hex) && (hex <= '9')) {
+      digit = (json_uintmax_t)(hex - '0');
+    } else if (('a' <= hex) && (hex <= 'f')) {
+      digit = (json_uintmax_t)(hex - 'a' + 10);
+    } else if (('A' <= hex) && (hex <= 'F')) {
+      digit = (json_uintmax_t)(hex - 'A' + 10);
+    } else {
+      /* not a hexadecimal digit! */
+      return 1;
+    }
+
+    if (result > ((max_value - digit) / 16)) {
+      /* the number is too large to fit in a json_uintmax_t! */
+      return 1;
+    }
+
+    result = (result * 16) + digit;
+  }
+
+  *out = result;
+  return 0;
+}
+
 json_weak int json_write_get_number_size(const struct json_number_s *number,
                                          size_t *size);
 int json_write_get_number_size(const struct json_number_s *number,
                                size_t *size) {
   json_uintmax_t parsed_number;
-  int previous_errno;
-  int overflow;
   size_t i;
   size_t sign = 0;
 
@@ -2651,12 +2685,9 @@ int json_write_get_number_size(const struct json_number_s *number,
       /* the number is a json_parse_flags_allow_hexadecimal_numbers hexadecimal
        * so we have to do extra work to convert it to a non-hexadecimal for JSON
        * output. */
-      previous_errno = errno;
-      errno = 0;
-      parsed_number = json_strtoumax(number->number + sign, json_null, 0);
-      overflow = (ERANGE == errno);
-      errno = previous_errno;
-      if (overflow) {
+      if (json_parse_hexadecimal_number(number->number + sign,
+                                        &parsed_number)) {
+        /* the hexadecimal number is too large to write out! */
         return 1;
       }
 
@@ -2887,7 +2918,11 @@ char *json_write_number(const struct json_number_s *number, char *data) {
       /* The number is a json_parse_flags_allow_hexadecimal_numbers hexadecimal
        * so we have to do extra work to convert it to a non-hexadecimal for JSON
        * output. */
-      parsed_number = json_strtoumax(number->number + sign, json_null, 0);
+      if (json_parse_hexadecimal_number(number->number + sign,
+                                        &parsed_number)) {
+        /* the hexadecimal number is too large to write out! */
+        return json_null;
+      }
 
       /* a leading '-' is kept in the JSON output. */
       if ('-' == number->number[0]) {
