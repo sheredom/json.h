@@ -627,9 +627,11 @@ int json_skip_c_style_comments(struct json_parse_state_s *state) {
           /* if we have a newline, our comment has ended! Skip the newline */
           state->offset++;
 
-          /* we entered a newline, so move our line info forward */
+          /* we entered a newline, so move our line info forward. Keep
+           * line_offset pointing at the newline itself, matching
+           * json_skip_whitespace, so row_no is consistent. */
           state->line_no++;
-          state->line_offset = state->offset;
+          state->line_offset = state->offset - 1;
           return 1;
         }
       }
@@ -811,6 +813,15 @@ int json_get_string_size(struct json_parse_state_s *state, size_t is_key) {
           state->offset = offset;
           return 1;
         }
+        /* Consume a "\r\n" pair as one line terminator, and keep line
+         * tracking in step so later errors/locations report the right
+         * line. line_offset points at the newline (or lone '\r'). */
+        if (('\r' == src[offset]) && (offset + 1 < size) &&
+            ('\n' == src[offset + 1])) {
+          offset++;
+        }
+        state->line_no++;
+        state->line_offset = offset;
         offset++;
         break;
       case '\'':
@@ -902,6 +913,12 @@ int json_get_string_size(struct json_parse_state_s *state, size_t is_key) {
         return 1;
       }
 
+      /* A "\r\n" pair is one line terminator: let the '\n' count it. */
+      if (('\n' == src[offset]) ||
+          !((offset + 1 < size) && ('\n' == src[offset + 1]))) {
+        state->line_no++;
+        state->line_offset = offset;
+      }
       offset++;
     } else {
       /* skip character (valid part of sequence). */
@@ -1672,13 +1689,24 @@ void json_parse_string(struct json_parse_state_s *state,
         if ('\n' == src[offset]) {
           offset++;
         }
+        state->line_no++;
+        state->line_offset = offset - 1;
         break;
       case '\n':
         /* line continuation: contributes nothing to the string. */
+        state->line_no++;
+        state->line_offset = offset - 1;
         break;
       }
     } else {
-      /* copy the character. */
+      /* copy the character, keeping line tracking in step for raw
+       * newlines in multi-line strings. A "\r\n" pair counts once:
+       * let the '\n' count it. */
+      if (('\n' == src[offset]) ||
+          (('\r' == src[offset]) && ('\n' != src[offset + 1]))) {
+        state->line_no++;
+        state->line_offset = offset;
+      }
       data[bytes_written++] = src[offset++];
     }
   }
