@@ -676,6 +676,73 @@ JSON_TEST(allow_c_style_comments, unterminated_line_no) {
   ASSERT_EQ(5u, result.error_offset);
 }
 
+JSON_TEST(allow_c_style_comments, line_comment_row_no) {
+  /* row_no after a // comment newline matches row_no after a plain
+   * whitespace newline: the first character of the new line is row 1. */
+  const char payload[] = "[1, //c\nx]";
+  struct json_parse_result_s result;
+  struct json_value_s *value =
+      json_parse_ex(payload, strlen(payload),
+                    json_parse_flags_allow_c_style_comments, UTEST_NULL,
+                    UTEST_NULL, &result);
+  ASSERT_FALSE(value);
+  ASSERT_EQ(8u, result.error_offset);
+  ASSERT_EQ(2u, result.error_line_no);
+  ASSERT_EQ(1u, result.error_row_no);
+}
+
+JSON_TEST(allow_multi_line_strings, error_line_no_after_newline) {
+  const char payload[] = "[\"a\nb\", x]";
+  struct json_parse_result_s result;
+  struct json_value_s *value = json_parse_ex(
+      payload, strlen(payload), json_parse_flags_allow_multi_line_strings,
+      UTEST_NULL, UTEST_NULL, &result);
+  ASSERT_FALSE(value);
+  ASSERT_EQ(8u, result.error_offset);
+  ASSERT_EQ(2u, result.error_line_no);
+  ASSERT_EQ(5u, result.error_row_no);
+}
+
+JSON_TEST(allow_multi_line_strings, error_line_no_after_continuation) {
+  /* A backslash before a "\r\n" line continuation advances one line. */
+  const char payload[] = "[\"a\\\r\nb\", x]";
+  struct json_parse_result_s result;
+  struct json_value_s *value = json_parse_ex(
+      payload, strlen(payload), json_parse_flags_allow_multi_line_strings,
+      UTEST_NULL, UTEST_NULL, &result);
+  ASSERT_FALSE(value);
+  ASSERT_EQ(10u, result.error_offset);
+  ASSERT_EQ(2u, result.error_line_no);
+  ASSERT_EQ(5u, result.error_row_no);
+}
+
+JSON_TEST(allow_location_information, after_multi_line_string) {
+  const char payload[] = "[\"a\nb\", 42]";
+  struct json_value_ex_s *value_ex = UTEST_PTR_CAST(
+      struct json_value_ex_s *,
+      json_parse_ex(payload, strlen(payload),
+                    json_parse_flags_allow_multi_line_strings |
+                        json_parse_flags_allow_location_information,
+                    UTEST_NULL, UTEST_NULL, UTEST_NULL));
+  struct json_array_s *array = UTEST_NULL;
+  struct json_value_ex_s *element_value_ex = UTEST_NULL;
+
+  ASSERT_TRUE(value_ex);
+  array = UTEST_PTR_CAST(struct json_array_s *, value_ex->value.payload);
+  ASSERT_TRUE(array);
+  ASSERT_EQ(2u, array->length);
+  ASSERT_TRUE(array->start);
+  ASSERT_TRUE(array->start->next);
+
+  element_value_ex = UTEST_PTR_CAST(struct json_value_ex_s *,
+                                    array->start->next->value);
+  ASSERT_EQ(8u, element_value_ex->offset);
+  ASSERT_EQ(2u, element_value_ex->line_no);
+  ASSERT_EQ(5u, element_value_ex->row_no);
+
+  free(value_ex);
+}
+
 struct JSON_FIXTURE(allow_c_style_comments) {
   struct json_value_s *value;
 };
