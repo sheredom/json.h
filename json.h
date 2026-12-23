@@ -2465,7 +2465,13 @@ void json_extract_copy_value(struct json_extract_state_s *const state,
   memcpy(state->dom, value, sizeof(struct json_value_s));
   new_value = (struct json_value_s *)state->dom;
   state->dom += sizeof(struct json_value_s);
-  new_value->payload = state->dom;
+/* true/false/null values have a NULL payload, matching the parser. */
+  if ((json_type_true == value->type) || (json_type_false == value->type) ||
+      (json_type_null == value->type)) {
+    new_value->payload = json_null;
+  } else {
+    new_value->payload = state->dom;
+  }
 
   if (json_type_string == value->type) {
     memcpy(state->dom, value->payload, sizeof(struct json_string_s));
