@@ -148,6 +148,37 @@ static void json_test_write_allocator_free(void *user_data, void *ptr) {
   "\\u0010\\u0011\\u0012\\u0013\\u0014\\u0015\\u0016\\u0017"                 \
   "\\u0018\\u0019\\u001a\\u001b\\u001c\\u001d\\u001e\\u001fB"
 
+JSON_TEST(object, get_value) {
+  const char payload[] = "{\"a\\u0000b\":false,\"a\":null,\"a\":true,"
+                         "\"\":true,\"\\u006bey\":{}}";
+  const char key[] = {'a', '\0', 'b'};
+  struct json_value_s *root = json_parse(payload, sizeof(payload) - 1);
+  struct json_object_s *object;
+  struct json_value_s *value;
+
+  ASSERT_TRUE(root);
+  object = json_value_as_object(root);
+  ASSERT_TRUE(object);
+  value = json_object_get_value(object, "a");
+  ASSERT_TRUE(value);
+  EXPECT_TRUE(json_value_is_null(value));
+  value = json_object_get_value_ex(object, key, sizeof(key));
+  ASSERT_TRUE(value);
+  EXPECT_TRUE(json_value_is_false(value));
+  value = json_object_get_value(object, "");
+  ASSERT_TRUE(value);
+  EXPECT_TRUE(json_value_is_true(value));
+  EXPECT_FALSE(json_object_get_value(object, "A"));
+  EXPECT_FALSE(json_object_get_value(object, "ke"));
+  value = json_object_get_value(object, "key");
+  ASSERT_TRUE(value);
+  object = json_value_as_object(value);
+  ASSERT_TRUE(object);
+  EXPECT_FALSE(json_object_get_value(object, "key"));
+
+  free(root);
+}
+
 JSON_TEST(write, control_characters) {
   const char payload[] = "\"" JSON_TEST_CONTROL_INPUT "\"";
   const char expected[] = "\"" JSON_TEST_CONTROL_OUTPUT "\"";

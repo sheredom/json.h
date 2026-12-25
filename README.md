@@ -294,6 +294,28 @@ free(root);
 
 As you can see it makes iterating through the DOM a little more pleasant.
 
+### Looking up an Object Member
+
+`json_object_get_value` returns the first value whose decoded key matches
+exactly, or `NULL` if the key is missing. A JSON `null` is still a value.
+The returned pointer belongs to the DOM and needs no separate allocation.
+
+```c
+const char json[] = "{\"name\":\"Ada\",\"email\":null}";
+struct json_value_s* root = json_parse(json, sizeof(json) - 1);
+struct json_object_s* object = json_value_as_object(root);
+struct json_value_s* name = json_object_get_value(object, "name");
+assert(name && json_value_as_string(name));
+assert(json_value_is_null(json_object_get_value(object, "email")));
+assert(json_object_get_value(object, "phone") == NULL);
+free(root);
+```
+
+For keys containing embedded nulls or without a terminator, use
+`json_object_get_value_ex(object, key, key_size)` with the length in bytes.
+Each lookup starts at the first member and may scan the entire list.
+To read many members, iterating once as above avoids repeated scans.
+
 ### Extracting a Value from a DOM
 
 If you want to extract a value from a DOM into a new allocation then
