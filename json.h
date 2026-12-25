@@ -251,6 +251,16 @@ json_weak int json_value_is_false(const struct json_value_s *const value);
 /* Whether the value is null. */
 json_weak int json_value_is_null(const struct json_value_s *const value);
 
+/* Find the first member with the given null-terminated key, or return null.
+ * The value belongs to the object. Lookup scans the members in order. */
+json_weak struct json_value_s *
+json_object_get_value(const struct json_object_s *object, const char *key);
+
+/* As above, but compare exactly key_size bytes, including any embedded nulls. */
+json_weak struct json_value_s *
+json_object_get_value_ex(const struct json_object_s *object, const char *key,
+                         size_t key_size);
+
 /* The various types JSON values can be. Used to identify what a value is. */
 typedef enum json_type_e {
   json_type_string,
@@ -2642,6 +2652,23 @@ int json_value_is_false(const struct json_value_s *const value) {
 
 int json_value_is_null(const struct json_value_s *const value) {
   return value->type == json_type_null;
+}
+
+struct json_value_s *json_object_get_value(const struct json_object_s *object,
+                                           const char *key) {
+  return json_object_get_value_ex(object, key, strlen(key));
+}
+
+struct json_value_s *json_object_get_value_ex(const struct json_object_s *object,
+                                              const char *key, size_t key_size) {
+  const struct json_object_element_s *element;
+  for (element = object->start; element; element = element->next) {
+    if (element->name->string_size == key_size &&
+        memcmp(element->name->string, key, key_size) == 0) {
+      return element->value;
+    }
+  }
+  return json_null;
 }
 
 json_weak int
