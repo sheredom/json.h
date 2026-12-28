@@ -983,6 +983,12 @@ int json_get_key_size(struct json_parse_state_s *state) {
       /* ... if we got a comma, just parse the key as a string as normal. */
       return json_get_string_size(state, 1);
     } else {
+      /* an unquoted key is an identifier, so it cannot start with a digit
+       * (digits are only valid after the first character). */
+      if ((offset < size) && ('0' <= src[offset]) && (src[offset] <= '9')) {
+        return 1;
+      }
+
       while ((offset < size) && is_valid_unquoted_key_char(src[offset])) {
         offset++;
         data_size++;
