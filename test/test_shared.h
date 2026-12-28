@@ -4113,6 +4113,36 @@ JSON_TEST(allow_unquoted_keys, empty_key_fails) {
   ASSERT_EQ(8u, result.error_offset);
 }
 
+JSON_TEST(allow_unquoted_keys, digit_start_key_fails) {
+  const char payload[] = "{1a : 2}";
+  struct json_parse_result_s result;
+  struct json_value_s *value = json_parse_ex(
+      payload, strlen(payload), json_parse_flags_allow_unquoted_keys,
+      UTEST_NULL, UTEST_NULL, &result);
+
+  ASSERT_FALSE(value);
+
+  ASSERT_EQ(json_parse_error_invalid_string, result.error);
+  ASSERT_EQ(1u, result.error_offset);
+}
+
+JSON_TEST(allow_unquoted_keys, digit_after_first_char_in_key) {
+  const char payload[] = "{a1 : 2}";
+  struct json_value_s *value = json_parse_ex(
+      payload, strlen(payload), json_parse_flags_allow_unquoted_keys,
+      UTEST_NULL, UTEST_NULL, UTEST_NULL);
+  struct json_object_s *object = UTEST_NULL;
+
+  ASSERT_TRUE(value);
+  ASSERT_EQ(json_type_object, value->type);
+
+  object = UTEST_PTR_CAST(struct json_object_s *, value->payload);
+  ASSERT_TRUE(object->start);
+  ASSERT_STREQ("a1", object->start->name->string);
+
+  free(value);
+}
+
 JSON_TEST(allow_unquoted_keys, dollar_sign_in_key) {
   const char payload[] = "{$foo : \"bar\", foo$bar : 123, $$ : true}";
   struct json_value_s *value = json_parse_ex(
