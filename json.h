@@ -123,6 +123,10 @@ enum json_parse_flags_e {
   /* allow multi line string values. */
   json_parse_flags_allow_multi_line_strings = 0x2000,
 
+  /* allow the JSON5 string escapes \xHH, \v and \0 (the last only when it
+     is not followed by a digit). */
+  json_parse_flags_allow_json5_string_escapes = 0x4000,
+
   /* allow simplified JSON to be parsed. Simplified JSON is an enabling of a set
      of other parsing options. */
   json_parse_flags_allow_simplified_json =
@@ -143,7 +147,8 @@ enum json_parse_flags_e {
        json_parse_flags_allow_leading_plus_sign |
        json_parse_flags_allow_leading_or_trailing_decimal_point |
        json_parse_flags_allow_inf_and_nan |
-       json_parse_flags_allow_multi_line_strings)
+       json_parse_flags_allow_multi_line_strings |
+       json_parse_flags_allow_json5_string_escapes)
 };
 
 /* Parse a JSON text file, returning a pointer to the root of the JSON
@@ -833,6 +838,39 @@ int json_get_string_size(struct json_parse_state_s *state, size_t is_key) {
         state->line_no++;
         state->line_offset = offset;
         offset++;
+        break;
+      case 'v':
+      case '0':
+        /* JSON5 allows \v (vertical tab) and \0 (NUL, but only when it is
+         * not followed by a digit). */
+        if (!(json_parse_flags_allow_json5_string_escapes & flags_bitset) ||
+            (('0' == src[offset]) && (offset + 1 < size) &&
+             ('0' <= src[offset + 1]) && (src[offset + 1] <= '9'))) {
+          state->error = json_parse_error_invalid_string_escape_sequence;
+          state->offset = offset;
+          return 1;
+        }
+        offset++;
+        break;
+      case 'x':
+        /* JSON5 allows \xHH hexadecimal escapes. */
+        if (!(json_parse_flags_allow_json5_string_escapes & flags_bitset) ||
+            !(offset + 2 < size)) {
+          state->error = json_parse_error_invalid_string_escape_sequence;
+          state->offset = offset;
+          return 1;
+        }
+        codepoint = 0;
+        if (!json_hexadecimal_value(&src[offset + 1], 2, &codepoint)) {
+          state->error = json_parse_error_invalid_string_escape_sequence;
+          state->offset = offset;
+          return 1;
+        }
+        if (codepoint > 0x7f) {
+          /* the codepoint is stored as two UTF-8 bytes, as with \u00HH. */
+          data_size += 1;
+        }
+        offset += 3;
         break;
       case '\'':
         /* JSON5 allows an escaped single quote */
@@ -1699,6 +1737,28 @@ void json_parse_string(struct json_parse_state_s *state,
       case 't':
         data[bytes_written++] = '\t';
         break;
+      case 'v':
+        data[bytes_written++] = '\v';
+        break;
+      case '0':
+        data[bytes_written++] = '\0';
+        break;
+      case 'x': {
+        codepoint = 0;
+        if (!json_hexadecimal_value(&src[offset], 2, &codepoint)) {
+          return; /* this shouldn't happen as the value was already validated.
+                   */
+        }
+        offset += 2;
+        if (codepoint <= 0x7fu) {
+          data[bytes_written++] = (char)codepoint; /* 0xxxxxxx. */
+        } else {
+          data[bytes_written++] =
+              (char)(0xc0u | (codepoint >> 6)); /* 110xxxxx. */
+          data[bytes_written++] =
+              (char)(0x80u | (codepoint & 0x3fu)); /* 10xxxxxx. */
+        }
+      } break;
       case '\r':
         /* line continuation: contributes nothing to the string. Skip the
          * "\n" of a "\r\n" sequence too. */
