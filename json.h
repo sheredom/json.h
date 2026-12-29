@@ -2319,6 +2319,10 @@ json_parse_ex(const void *src, size_t src_size, size_t flags_bitset,
   state.dom = (char *)allocation;
   state.data = state.dom + (size_t)state.dom_size;
 
+  /* the location of the root value is where it starts, not the start of any
+   * whitespace or comments before it. */
+  (void)json_skip_all_skippables(&state);
+
   if (json_parse_flags_allow_location_information & state.flags_bitset) {
     struct json_value_ex_s *value_ex = (struct json_value_ex_s *)state.dom;
     state.dom += sizeof(struct json_value_ex_s);
