@@ -37055,3 +37055,18 @@ JSON_TEST(JSONTestSuiteTests, all) {
 #elif defined(_MSC_VER)
 #pragma warning(pop)
 #endif
+
+JSON_TEST(number, truncated_exponent) {
+  const char *const payloads[] = {"1e", "1e+", "1E-"};
+  size_t i;
+
+  for (i = 0; i < 3; i++) {
+    struct json_parse_result_s result;
+    struct json_value_s *value = json_parse_ex(
+        payloads[i], strlen(payloads[i]), json_parse_flags_default,
+        UTEST_NULL, UTEST_NULL, &result);
+    ASSERT_FALSE(value);
+    ASSERT_EQ(json_parse_error_invalid_number_format, result.error);
+    ASSERT_EQ(strlen(payloads[i]), result.error_offset);
+  }
+}

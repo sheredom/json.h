@@ -1430,7 +1430,7 @@ int json_get_number_size(struct json_parse_state_s *state) {
         offset++;
       }
 
-      if ((offset < size) && !('0' <= src[offset] && src[offset] <= '9')) {
+      if ((offset >= size) || !('0' <= src[offset] && src[offset] <= '9')) {
         /* an exponent must have at least one digit! */
         state->error = json_parse_error_invalid_number_format;
         state->offset = offset;
