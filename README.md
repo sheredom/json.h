@@ -96,6 +96,7 @@ enum json_parse_flags_e {
   json_parse_flags_allow_leading_or_trailing_decimal_point = 0x800,
   json_parse_flags_allow_inf_and_nan = 0x1000,
   json_parse_flags_allow_multi_line_strings = 0x2000,
+  json_parse_flags_allow_json5_string_escapes = 0x4000,
   json_parse_flags_allow_simplified_json =
       (json_parse_flags_allow_trailing_comma |
        json_parse_flags_allow_unquoted_keys |
@@ -111,7 +112,8 @@ enum json_parse_flags_e {
        json_parse_flags_allow_leading_plus_sign |
        json_parse_flags_allow_leading_or_trailing_decimal_point |
        json_parse_flags_allow_inf_and_nan |
-       json_parse_flags_allow_multi_line_strings)
+       json_parse_flags_allow_multi_line_strings |
+       json_parse_flags_allow_json5_string_escapes)
 };
 ```
 
@@ -152,6 +154,9 @@ enum json_parse_flags_e {
   identifiers `Infinity` or `NaN`.
 - `json_parse_flags_allow_multi_line_strings` - allows strings to span multiple
   lines.
+- `json_parse_flags_allow_json5_string_escapes` - allows the JSON5 string
+  escapes `\xHH`, `\v` and `\0` (the last only when it is not followed by a
+  digit).
 - `json_parse_flags_allow_simplified_json` - allow simplified JSON to be parsed.
   Simplified JSON is an enabling of a set of other parsing options.
   [See the Bitsquid blog introducing this here.](http://bitsquid.blogspot.com/2009/10/simplified-json-notation.html)

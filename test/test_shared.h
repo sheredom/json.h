@@ -3076,6 +3076,69 @@ JSON_TEST(allow_multi_line_strings, line_continuation_without_flag) {
   ASSERT_EQ(json_parse_error_invalid_string_escape_sequence, result.error);
 }
 
+JSON_TEST(allow_json5_string_escapes, hexadecimal_vertical_tab_and_nul) {
+  const char payload[] = "\"\\x41\\xE9\\v\\0\"";
+  struct json_value_s *value =
+      json_parse_ex(payload, strlen(payload),
+                    json_parse_flags_allow_json5_string_escapes, UTEST_NULL,
+                    UTEST_NULL, UTEST_NULL);
+  struct json_string_s *string = UTEST_NULL;
+
+  ASSERT_TRUE(value);
+  ASSERT_EQ(json_type_string, value->type);
+
+  string = UTEST_PTR_CAST(struct json_string_s *, value->payload);
+
+  /* 'A', U+00E9 as two UTF-8 bytes, vertical tab, NUL. */
+  ASSERT_EQ(5u, string->string_size);
+  EXPECT_EQ('A', string->string[0]);
+  EXPECT_EQ((char)0xc3, string->string[1]);
+  EXPECT_EQ((char)0xa9, string->string[2]);
+  EXPECT_EQ('\v', string->string[3]);
+  EXPECT_EQ('\0', string->string[4]);
+
+  free(value);
+}
+
+JSON_TEST(allow_json5_string_escapes, via_allow_json5) {
+  const char payload[] = "{a: '\\x41\\v'}";
+  struct json_value_s *value =
+      json_parse_ex(payload, strlen(payload), json_parse_flags_allow_json5,
+                    UTEST_NULL, UTEST_NULL, UTEST_NULL);
+
+  ASSERT_TRUE(value);
+  free(value);
+}
+
+JSON_TEST(allow_json5_string_escapes, invalid_escapes) {
+  const char *payloads[] = {"\"\\x4\"", "\"\\xGG\"", "\"\\01\"",
+                            "\"\\09\""};
+  size_t i;
+  for (i = 0; i < sizeof(payloads) / sizeof(payloads[0]); i++) {
+    struct json_parse_result_s result;
+    struct json_value_s *value = json_parse_ex(
+        payloads[i], strlen(payloads[i]),
+        json_parse_flags_allow_json5_string_escapes, UTEST_NULL, UTEST_NULL,
+        &result);
+    EXPECT_FALSE(value);
+    EXPECT_EQ(json_parse_error_invalid_string_escape_sequence, result.error);
+    free(value);
+  }
+}
+
+JSON_TEST(allow_json5_string_escapes, without_flag) {
+  const char *payloads[] = {"\"\\x41\"", "\"\\v\"", "\"\\0\""};
+  size_t i;
+  for (i = 0; i < sizeof(payloads) / sizeof(payloads[0]); i++) {
+    struct json_parse_result_s result;
+    struct json_value_s *value = json_parse_ex(
+        payloads[i], strlen(payloads[i]), 0, UTEST_NULL, UTEST_NULL, &result);
+    EXPECT_FALSE(value);
+    EXPECT_EQ(json_parse_error_invalid_string_escape_sequence, result.error);
+    free(value);
+  }
+}
+
 struct JSON_FIXTURE(allow_multi_line_strings) {
   struct json_value_s *value;
 };
