@@ -2826,6 +2826,25 @@ JSON_TEST_F(allow_leading_plus_sign, read_write_minified_read) {
   free(json);
 }
 
+JSON_TEST(allow_location_information, root_after_whitespace) {
+  const char payload[] = "\n  [1]";
+  struct json_value_ex_s *value_ex = UTEST_NULL;
+  struct json_value_s *value =
+      json_parse_ex(payload, strlen(payload),
+                    json_parse_flags_allow_location_information, UTEST_NULL,
+                    UTEST_NULL, UTEST_NULL);
+
+  ASSERT_TRUE(value);
+
+  value_ex = UTEST_PTR_CAST(struct json_value_ex_s *, value);
+
+  EXPECT_EQ(3u, value_ex->offset);
+  EXPECT_EQ(2u, value_ex->line_no);
+  EXPECT_EQ(3u, value_ex->row_no);
+
+  free(value);
+}
+
 JSON_TEST(allow_location_information, object_one) {
   const char payload[] = "{\"foo\" : true,\n\"bar\" : false}";
   struct json_value_ex_s *value_ex =
