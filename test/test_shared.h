@@ -4419,14 +4419,17 @@ JSON_TEST(extract, all) {
   array_element = array_element->next;
 
   ASSERT_TRUE(json_value_is_false(array_element->value));
+  ASSERT_FALSE(array_element->value->payload);
 
   array_element = array_element->next;
 
   ASSERT_TRUE(json_value_is_null(array_element->value));
+  ASSERT_FALSE(array_element->value->payload);
 
   array_element = array_element->next;
 
   ASSERT_TRUE(json_value_is_true(array_element->value));
+  ASSERT_FALSE(array_element->value->payload);
 
   ASSERT_FALSE(array_element->next);
 
@@ -4591,6 +4594,57 @@ JSON_TEST(extract, nested_empty_object_write_minified) {
   free(json);
   free(extract);
   free(value);
+}
+
+JSON_TEST(extract, true_payload_is_null) {
+  const char payload[] = "true";
+  struct json_value_s *value = json_parse(payload, strlen(payload));
+  struct json_value_s *extract = UTEST_NULL;
+
+  ASSERT_TRUE(value);
+
+  extract = json_extract_value(value);
+  free(value);
+
+  ASSERT_TRUE(extract);
+  ASSERT_TRUE(json_value_is_true(extract));
+  ASSERT_FALSE(extract->payload);
+
+  free(extract);
+}
+
+JSON_TEST(extract, false_payload_is_null) {
+  const char payload[] = "false";
+  struct json_value_s *value = json_parse(payload, strlen(payload));
+  struct json_value_s *extract = UTEST_NULL;
+
+  ASSERT_TRUE(value);
+
+  extract = json_extract_value(value);
+  free(value);
+
+  ASSERT_TRUE(extract);
+  ASSERT_TRUE(json_value_is_false(extract));
+  ASSERT_FALSE(extract->payload);
+
+  free(extract);
+}
+
+JSON_TEST(extract, null_payload_is_null) {
+  const char payload[] = "null";
+  struct json_value_s *value = json_parse(payload, strlen(payload));
+  struct json_value_s *extract = UTEST_NULL;
+
+  ASSERT_TRUE(value);
+
+  extract = json_extract_value(value);
+  free(value);
+
+  ASSERT_TRUE(extract);
+  ASSERT_TRUE(json_value_is_null(extract));
+  ASSERT_FALSE(extract->payload);
+
+  free(extract);
 }
 
 JSON_TEST(object, empty) {
