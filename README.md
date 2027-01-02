@@ -156,7 +156,8 @@ enum json_parse_flags_e {
   lines.
 - `json_parse_flags_allow_json5_string_escapes` - allows the JSON5 string
   escapes `\xHH`, `\v` and `\0` (the last only when it is not followed by a
-  digit).
+  digit), and a backslash before any character that has no escape meaning, which
+  gives that character.
 - `json_parse_flags_allow_simplified_json` - allow simplified JSON to be parsed.
   Simplified JSON is an enabling of a set of other parsing options.
   [See the Bitsquid blog introducing this here.](http://bitsquid.blogspot.com/2009/10/simplified-json-notation.html)

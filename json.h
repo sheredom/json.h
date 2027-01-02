@@ -124,7 +124,8 @@ enum json_parse_flags_e {
   json_parse_flags_allow_multi_line_strings = 0x2000,
 
   /* allow the JSON5 string escapes \xHH, \v and \0 (the last only when it
-     is not followed by a digit). */
+     is not followed by a digit), and a backslash before any character that has
+     no escape meaning, which gives that character. */
   json_parse_flags_allow_json5_string_escapes = 0x4000,
 
   /* allow simplified JSON to be parsed. Simplified JSON is an enabling of a set
@@ -749,6 +750,18 @@ int json_skip_all_skippables(struct json_parse_state_s *state) {
 json_weak int json_get_value_size(struct json_parse_state_s *state,
                                   int is_global_object);
 
+json_weak int json_is_unicode_line_terminator(const char *src, size_t offset,
+                                              size_t size);
+int json_is_unicode_line_terminator(const char *src, size_t offset,
+                                    size_t size) {
+  /* U+2028 (line separator) is E2 80 A8 in UTF-8, and U+2029 (paragraph
+   * separator) is E2 80 A9. */
+  return (offset + 2 < size) && (0xe2 == (unsigned char)src[offset]) &&
+         (0x80 == (unsigned char)src[offset + 1]) &&
+         ((0xa8 == (unsigned char)src[offset + 2]) ||
+          (0xa9 == (unsigned char)src[offset + 2]));
+}
+
 json_weak int json_get_string_size(struct json_parse_state_s *state,
                                    size_t is_key);
 int json_get_string_size(struct json_parse_state_s *state, size_t is_key) {
@@ -805,6 +818,20 @@ int json_get_string_size(struct json_parse_state_s *state, size_t is_key) {
 
       switch (src[offset]) {
       default:
+        if (json_is_unicode_line_terminator(src, offset, size)) {
+          /* JSON5 allows U+2028 and U+2029 in a line continuation too. */
+          if (json_parse_flags_allow_multi_line_strings & flags_bitset) {
+            offset += 3;
+            break;
+          }
+        } else if ((json_parse_flags_allow_json5_string_escapes &
+                    flags_bitset) &&
+                   !(('1' <= src[offset]) && (src[offset] <= '9'))) {
+          /* JSON5 allows any other character to be escaped, and it stands for
+           * itself. The rest of a multi-byte character is read as normal. */
+          offset++;
+          break;
+        }
         state->error = json_parse_error_invalid_string_escape_sequence;
         state->offset = offset;
         return 1;
@@ -1662,7 +1689,14 @@ void json_parse_string(struct json_parse_state_s *state,
 
       switch (src[offset++]) {
       default:
-        return; /* we cannot ever reach here. */
+        if (json_is_unicode_line_terminator(src, offset - 1, state->size)) {
+          /* line continuation: contributes nothing to the string. */
+          offset += 2;
+        } else {
+          /* the character has no escape meaning, so it stands for itself. */
+          data[bytes_written++] = src[offset - 1];
+        }
+        break;
       case 'u': {
         codepoint = 0;
         if (!json_hexadecimal_value(&src[offset], 4, &codepoint)) {
