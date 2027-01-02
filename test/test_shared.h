@@ -3092,8 +3092,8 @@ JSON_TEST(allow_json5_string_escapes, hexadecimal_vertical_tab_and_nul) {
   /* 'A', U+00E9 as two UTF-8 bytes, vertical tab, NUL. */
   ASSERT_EQ(5u, string->string_size);
   EXPECT_EQ('A', string->string[0]);
-  EXPECT_EQ((char)0xc3, string->string[1]);
-  EXPECT_EQ((char)0xa9, string->string[2]);
+  EXPECT_EQ(UTEST_CAST(char, 0xc3), string->string[1]);
+  EXPECT_EQ(UTEST_CAST(char, 0xa9), string->string[2]);
   EXPECT_EQ('\v', string->string[3]);
   EXPECT_EQ('\0', string->string[4]);
 
@@ -3105,13 +3105,29 @@ JSON_TEST(allow_json5_string_escapes, via_allow_json5) {
   struct json_value_s *value =
       json_parse_ex(payload, strlen(payload), json_parse_flags_allow_json5,
                     UTEST_NULL, UTEST_NULL, UTEST_NULL);
+  struct json_object_s *object = UTEST_NULL;
+  struct json_string_s *string = UTEST_NULL;
 
   ASSERT_TRUE(value);
+  ASSERT_EQ(json_type_object, value->type);
+
+  object = UTEST_PTR_CAST(struct json_object_s *, value->payload);
+  ASSERT_EQ(1u, object->length);
+  ASSERT_TRUE(object->start);
+  ASSERT_TRUE(object->start->value);
+  ASSERT_EQ(json_type_string, object->start->value->type);
+
+  string =
+      UTEST_PTR_CAST(struct json_string_s *, object->start->value->payload);
+  ASSERT_EQ(2u, string->string_size);
+  EXPECT_EQ('A', string->string[0]);
+  EXPECT_EQ('\v', string->string[1]);
+
   free(value);
 }
 
 JSON_TEST(allow_json5_string_escapes, invalid_escapes) {
-  const char *payloads[] = {"\"\\x4\"", "\"\\xGG\"", "\"\\01\"",
+  const char *payloads[] = {"\"\\x4\"", "\"\\xGG\"", "\"\\00\"", "\"\\01\"",
                             "\"\\09\""};
   size_t i;
   for (i = 0; i < sizeof(payloads) / sizeof(payloads[0]); i++) {
