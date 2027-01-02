@@ -159,6 +159,41 @@ enum json_parse_flags_e {
   enabling of a set of other parsing options.
   [See the website defining this extension here.](https://json5.org)
 
+### Writing JSON
+
+Use `json_write_minified(value, out_size)` or
+`json_write_pretty(value, indent, newline, out_size)` to serialize a DOM into
+a newly allocated, null-terminated UTF-8 string. Both return `NULL` on
+failure. The optional `out_size` includes the terminating null byte. For
+pretty output, `NULL` indent and newline arguments select two spaces and
+a newline (`\n`), respectively. Release the returned buffer with `free()`.
+
+For custom allocation, use the extended variants:
+
+```c
+void *json_write_minified_ex(
+    const struct json_value_s *value,
+    void *(*alloc_func_ptr)(void *, size_t),
+    void (*free_func_ptr)(void *, void *),
+    void *user_data,
+    size_t *out_size);
+
+void *json_write_pretty_ex(
+    const struct json_value_s *value,
+    const char *indent,
+    const char *newline,
+    void *(*alloc_func_ptr)(void *, size_t),
+    void (*free_func_ptr)(void *, void *),
+    void *user_data,
+    size_t *out_size);
+```
+
+Both callbacks receive `user_data`. The output buffer is allocated as one
+block. The free callback is used internally if encoding fails after
+allocation. On success the caller owns the returned buffer and must release
+it using the matching deallocator. `NULL` callbacks independently select
+`malloc()` and `free()`; supply a matching pair when using a custom allocator.
+
 ## Examples
 
 ### Parsing with `json_parse`
@@ -342,41 +377,6 @@ assert(json_value_as_object(extracted));
 /* Don't forget to free the one allocation! */
 free(extracted);
 ```
-
-### Writing JSON
-
-Use `json_write_minified(value, out_size)` or
-`json_write_pretty(value, indent, newline, out_size)` to serialize a DOM into
-a newly allocated, null-terminated UTF-8 string. Both return `NULL` on
-failure. The optional `out_size` includes the terminating null byte. For
-pretty output, `NULL` indent and newline arguments select two spaces and
-a newline (`\n`), respectively. Release the returned buffer with `free()`.
-
-For custom allocation, use the extended variants:
-
-```c
-void *json_write_minified_ex(
-    const struct json_value_s *value,
-    void *(*alloc_func_ptr)(void *, size_t),
-    void (*free_func_ptr)(void *, void *),
-    void *user_data,
-    size_t *out_size);
-
-void *json_write_pretty_ex(
-    const struct json_value_s *value,
-    const char *indent,
-    const char *newline,
-    void *(*alloc_func_ptr)(void *, size_t),
-    void (*free_func_ptr)(void *, void *),
-    void *user_data,
-    size_t *out_size);
-```
-
-Both callbacks receive `user_data`. The output buffer is allocated as one
-block. The free callback is used internally if encoding fails after
-allocation. On success the caller owns the returned buffer and must release
-it using the matching deallocator. `NULL` callbacks independently select
-`malloc()` and `free()`; supply a matching pair when using a custom allocator.
 
 ## Design
 
